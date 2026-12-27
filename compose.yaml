@@ -1,0 +1,145 @@
+# Polaris Airwave: Polaris (with the RJ gateway and both web UIs), the RJ service and Koito for scrobbles.
+# Configure everything in .env (copy example.env), then: docker compose up -d
+name: polaris-airwave
+
+x-airwave-image: &airwave-image ${AIRWAVE_IMAGE:-polaris-airwave}:${AIRWAVE_VERSION:-local}
+x-music: &music ${MUSIC_DIR:-demo-music}:/music
+
+services:
+  # One-shot: renders Polaris's config and the secret files into the airwave-secrets volume.
+  init:
+    image: *airwave-image
+    user: "0:0"
+    command: ["/app/init.sh", "init"]
+    environment:
+      DEMO: ${DEMO:-false}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      USERS: ${USERS:-}
+      MOUNT_NAME: ${MOUNT_NAME:-music}
+      GATEWAY_KEY: ${GATEWAY_KEY:-}
+      KOITO_PASSWORD: ${KOITO_PASSWORD:-}
+      WRITER_API_KEY: ${WRITER_API_KEY:-}
+      TTS_API_KEY: ${TTS_API_KEY:-}
+    volumes:
+      - airwave-secrets:/run/airwave
+      - *music
+    security_opt:
+      - label=disable
+    restart: "no"
+
+  polaris:
+    image: *airwave-image
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-5050}:5050"
+    environment:
+      POLARIS_RJ_URL: http://polaris-rj:8080
+      POLARIS_RJ_KEY_FILE: /run/airwave/gateway-key
+    volumes:
+      - polaris-data:/data
+      - polaris-cache:/cache
+      - airwave-secrets:/run/airwave:ro
+      - ${MUSIC_DIR:-demo-music}:/music:ro
+    security_opt:
+      - label=disable
+    restart: unless-stopped
+
+  polaris-rj:
+    image: ${AIRWAVE_RJ_IMAGE:-polaris-airwave-rj}:${AIRWAVE_VERSION:-local}
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      koito-setup:
+        condition: service_completed_successfully
+    environment:
+      RJ_BIND: 0.0.0.0:8080
+      RJ_DATA_DIR: /var/lib/polaris-rj
+      RJ_GATEWAY_KEY_FILE: /run/airwave/gateway-key
+      RJ_POLARIS_URL: http://polaris:5050
+      RJ_POLARIS_USER: rj-service
+      RJ_POLARIS_PASSWORD_FILE: /run/airwave/rj-service-password
+      RJ_MOUNTS: ${MOUNT_NAME:-music}:/music
+
+      # Any OpenAI-compatible endpoint works for the writer and the speech server (Gemini, OpenAI, Ollama,
+      # llama-swap, Kokoro, ...). Unset, the RJ uses canned text and silence.
+      RJ_WRITER: ${WRITER:-template}
+      RJ_WRITER_URL: ${WRITER_URL:-}
+      RJ_WRITER_MODEL: ${WRITER_MODEL:-}
+      RJ_WRITER_API_KEY_FILE: /run/airwave/writer-api-key
+      RJ_TTS: ${TTS:-silence}
+      RJ_TTS_URL: ${TTS_URL:-}
+      RJ_TTS_MODEL: ${TTS_MODEL:-}
+      RJ_TTS_VOICE: ${TTS_VOICE:-}
+      RJ_TTS_API_KEY_FILE: /run/airwave/tts-api-key
+      RJ_MODERATION: keyword
+
+      RJ_JOBS_INTERACTIVE: 4
+      RJ_JOBS_BACKGROUND: 2
+      RJ_CREATE_LIMIT_PER_MINUTE: 10
+
+      # Fixed demo shows, no model or speech server needed. Also stops scrobbles being forwarded.
+      RJ_DEMO: ${DEMO:-false}
+
+      # Scrobble relay. To turn it off set SCROBBLE_URL, SCROBBLE_USERS (and the Koito token) to nothing.
+      RJ_SCROBBLE_URL: ${SCROBBLE_URL-http://koito:4110/apis/listenbrainz/1}
+      RJ_SCROBBLE_TOKEN_FILE: /run/airwave/koito-token
+      RJ_SCROBBLE_USERS: ${SCROBBLE_USERS-admin}
+
+      RJ_AUDIO_ANALYSIS: mock
+      RJ_AUDIO_FEATURE_MOOD: "true"
+      RJ_AUDIO_FEATURE_VAD: "false"
+      RJ_AUDIO_FEATURE_INSTRUMENTS: "true"
+      RJ_AUDIO_FEATURE_GENRE: "true"
+      RJ_AUDIO_FEATURE_PITCH: "false"
+      RJ_AUDIO_FEATURE_ENERGY: "true"
+      RJ_AUDIO_FEATURE_SPECTRAL: "false"
+    volumes:
+      - polaris-rj-data:/var/lib/polaris-rj
+      - airwave-secrets:/run/airwave:ro
+      - ${MUSIC_DIR:-demo-music}:/music:ro
+    security_opt:
+      - label=disable
+    restart: unless-stopped
+
+  koito:
+    image: gabehf/koito:${KOITO_VERSION:-latest}
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${KOITO_PORT:-4110}:4110"
+    environment:
+      KOITO_DEFAULT_USERNAME: admin
+      KOITO_DEFAULT_PASSWORD_FILE: /run/airwave/koito-password
+    volumes:
+      - koito-data:/etc/koito
+      - airwave-secrets:/run/airwave:ro
+    security_opt:
+      - label=disable
+    restart: unless-stopped
+
+  # One-shot: creates the API key the relay uses in Koito (once).
+  koito-setup:
+    image: *airwave-image
+    user: "0:0"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      koito:
+        condition: service_started
+    command: ["/app/init.sh", "koito"]
+    environment:
+      SCROBBLE_URL: ${SCROBBLE_URL-http://koito:4110/apis/listenbrainz/1}
+    volumes:
+      - airwave-secrets:/run/airwave
+    restart: "no"
+
+volumes:
+  airwave-secrets:
+  polaris-data:
+  polaris-cache:
+  polaris-rj-data:
+  koito-data:
+  demo-music:

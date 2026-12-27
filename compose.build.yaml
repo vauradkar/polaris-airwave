@@ -1,0 +1,12 @@
+# Builds the images from the source repos next to this one instead of pulling published ones:
+#   COMPOSE_FILE=compose.yaml:compose.build.yaml   (in .env)   then   docker compose up -d --build
+services:
+  polaris:
+    build:
+      context: .
+      args:
+        # web-build compiles polaris-web and the Flutter app; web-prebuilt reuses ./web-root (./build-web-bundle.sh)
+        WEB_STAGE: ${WEB_STAGE:-web-build}
+  polaris-rj:
+    build:
+      context: ./polaris-rj
