@@ -34,6 +34,12 @@ Edit `.env` (every setting is explained in `example.env`):
 Secrets are generated on first start into a Docker volume and read by the containers as files, so they do not
 appear in the containers' environment. `docker compose down -v` deletes them (and your data).
 
+## Scrobbling
+
+Plays are reported through the RJ service to Koito (or any ListenBrainz-compatible server). Each user can set their
+own token in the app (Settings > Scrobbling > Your scrobble token), so plays go to their own account. Users listed in
+`SCROBBLE_USERS` use a shared token (made for you in Koito's first account) until they set one.
+
 ## Build from source
 
 The images are built from the source repos checked out next to this one (`polaris/`, `polaris-web/`,
