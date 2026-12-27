@@ -1,0 +1,21 @@
+# Local configuration and secrets: never committed (example.env is the template)
+/.env
+/secrets/
+*.pem
+*.key
+
+# The source repos live next to this one; CI checks them out (see sources.env)
+/polaris/
+/polaris-android/
+/polaris-rj/
+/polaris-web/
+
+# Build output and local scratch
+/web-root/
+/web-root.*/
+/.claude/
+/parler-tts-server/
+/mdump-p.ndjson
+/BUILD.md
+/DEPLOYMENT.md
+/old-stack.compose.yaml
