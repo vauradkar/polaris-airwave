@@ -7,8 +7,9 @@ Two public images on ghcr.io (no credentials needed to pull):
 - `ghcr.io/<owner>/polaris-airwave`: the Polaris fork + polaris-web + the Flutter web app (`Dockerfile`)
 - `ghcr.io/<owner>/polaris-airwave-rj`: the RJ service (built from `polaris-rj/Dockerfile`)
 
-Versions look like `<upstream Polaris version>-airwave.<n>`, for example `0.16.1-airwave.3`, so the tag says which
-upstream release the fork sits on.
+Versions look like `<upstream Polaris version>-airwave.<n>`, for example `0.12.4-airwave.3`, so the tag says which
+upstream release the fork sits on. (At the time of writing the forks sit on upstream master after `0.12.4` for
+Polaris and `v0.8.5` for the app; upstream has not tagged since, so keep the last tag until it does.)
 
 ## Cutting a release
 
