@@ -1,0 +1,7 @@
+# Secret scan for CI (gitleaks). The demo values are fake and only ever live in example.env and demo/.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake demo credentials"
+paths = ['''^example\.env$''', '''^demo/''', '''^docs/''']
