@@ -14,16 +14,26 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: gitleaks/gitleaks-action@v2
-        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      # actions/checkout cannot read SHA-256 repositories (this repo and polaris-rj are), so plain git is used.
+      - name: Check out this repo
+        run: |
+          git clone --quiet "https://github.com/$GITHUB_REPOSITORY.git" .
+          git checkout --quiet "$GITHUB_SHA"
+      - name: Scan history for secrets
+        run: |
+          url=$(curl -fsSL https://api.github.com/repos/gitleaks/gitleaks/releases/latest \
+            | grep -o 'https://[^"]*linux_x64.tar.gz' | head -1)
+          curl -fsSL "$url" | tar -xz gitleaks
+          ./gitleaks detect --source . --config .gitleaks.toml --redact --verbose
 
   publish:
     needs: scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out this repo
+        run: |
+          git clone --quiet "https://github.com/$GITHUB_REPOSITORY.git" .
+          git checkout --quiet "$GITHUB_SHA"
       - name: Load pinned source refs
         run: grep -v '^#' sources.env | grep . >> "$GITHUB_ENV"
       - name: Check out sources
