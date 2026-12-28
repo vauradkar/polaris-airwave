@@ -19,3 +19,6 @@
 /BUILD.md
 /DEPLOYMENT.md
 /old-stack.compose.yaml
+
+# SHA-256 publishing mirrors (scripts/publish-sha256.sh)
+/*.sha256/
